@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.nebo.phoneproxy'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nebo.phoneproxy'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+        // frpc 官方只提供 android_arm64，App 只面向 arm64 真机
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    // libfrpc.so 实际是 frpc 可执行文件：必须让系统解压到 nativeLibraryDir 才能 exec
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+// 只用 Android 框架 API + Kotlin 标准库，不引入 androidx（离线手动构建也能编）
+dependencies {
+}

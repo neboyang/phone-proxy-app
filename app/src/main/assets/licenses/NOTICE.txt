@@ -1,0 +1,19 @@
+Phone Proxy 把手机的蜂窝（4G/5G）网络以 SOCKS5 代理形式提供出来，并通过 frpc 映射到你自己的 VPS。
+
+本应用使用 / 参考了以下开源项目：
+
+1. 5G Proxy Pro
+   https://github.com/tokyoxpa3/5G-Proxy-Pro
+   Copyright (c) 2026 tokyoxpa3
+   MIT License（全文见下）
+   本应用的 SOCKS5 引擎与蜂窝网络绑定（ConnectivityManager.requestNetwork +
+   Network.bindSocket）参考了 5G Proxy Pro 的设计思路，以 Kotlin 独立重写；
+   未包含其原生 C（epoll/JNI）引擎代码。
+
+2. frp
+   https://github.com/fatedier/frp
+   Apache License 2.0（全文见下）
+   本应用原样内置 frp 官方发布的 frpc（android_arm64）二进制，未做修改，
+   以子进程方式运行。frp 的版权归 fatedier 及 frp 贡献者所有。
+
+本应用与上述项目的作者没有隶属或背书关系。

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Proxy</string>
+    <string name="title_settings">配置</string>
+    <string name="title_about">关于 / 许可证</string>
+    <string name="channel_name">代理服务</string>
+</resources>

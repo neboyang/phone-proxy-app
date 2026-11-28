@@ -1,0 +1,49 @@
+# =====================================================================
+# frps 服务端配置示例（frp v0.72.0 TOML 格式）
+#
+# ★ 在新加坡 VPS 上跑，不要在手机上跑 frps。手机上只跑 frpc（App 内置）。
+# ★ 本文件只是示例：所有敏感值都是占位，部署前自行填写；不要把真实 token 提交进仓库。
+#
+# 运行：./frps -c ./frps.toml
+# 字段依据：https://github.com/fatedier/frp/blob/v0.72.0/conf/frps_full_example.toml
+# =====================================================================
+
+# frpc 连接 frps 的端口：用 443，国内到 VPS 这段流量看起来像普通 HTTPS
+bindAddr = "0.0.0.0"
+bindPort = 443
+
+# 认证：与 App 配置页里的 auth.token 完全一致
+auth.method = "token"
+auth.token = "（待填）"
+
+# ---- TLS ----
+# 注意：frps 端没有 transport.tls.enable 字段（那是 frpc 端字段，v0.50.0 起默认 true）。
+# 服务端用 transport.tls.force = true 表示“只接受 TLS 连接”，拒绝明文 frpc。
+transport.tls.force = true
+# 自签证书（路径为占位，按实际位置修改）。不配置 certFile/keyFile 时 frps 会用内置自动生成的证书，
+# 此时 frpc 无法校验服务端身份；建议自签 CA 并在 App 配置页填入 CA 证书以启用校验。
+transport.tls.certFile = "/etc/frp/（待填：server.crt 路径）"
+transport.tls.keyFile = "/etc/frp/（待填：server.key 路径）"
+# 若要求 frpc 也出示客户端证书（双向 TLS），再打开下面一行：
+# transport.tls.trustedCaFile = "/etc/frp/ca.crt"
+
+# 只允许映射约定的远程端口：国内手机 21080，海外手机 21081
+allowPorts = [
+  { single = 21080 },
+  { single = 21081 },
+]
+
+# dashboard 关闭：不配置 webServer.port 即不启用
+# webServer.port = 7500
+
+# 不启用 HTTP/HTTPS 虚拟主机（443 已被 bindPort 占用）
+# vhostHTTPPort = 80
+# vhostHTTPSPort = 443
+
+log.to = "/var/log/frps.log"
+log.level = "info"
+log.maxDays = 7
+
+# 防火墙提示（在 VPS 上执行，示例）：
+#   放行 443/tcp 给手机；21080/21081 只放行给你自己设备的来源 IP，
+#   因为这两个端口暴露的是 SOCKS5，务必同时在 App 里设置 SOCKS5 用户名密码。

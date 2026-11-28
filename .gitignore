@@ -1,0 +1,11 @@
+.gradle/
+build/
+manual-build/
+local.properties
+*.keystore
+
+# internal working notes, not for public repo
+CLAUDE-TASK.md
+build.log
+claude_run.log
+build-gradle-attempt.log
