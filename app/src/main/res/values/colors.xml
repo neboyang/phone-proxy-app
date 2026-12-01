@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 品牌种子色（M3 tonal 方案由它生成，见 ui/theme/Color.kt） -->
     <color name="ic_background">#1E5AA8</color>
+    <color name="brand">#1E5AA8</color>
+    <color name="window_bg">#F9F9FF</color>
 </resources>

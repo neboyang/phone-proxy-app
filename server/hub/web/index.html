@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone Proxy</title>
+<meta name="description" content="下载 Phone Proxy，扫码加入服务器，把手机的移动数据 IP 变成代理节点。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231E5AA8'/%3E%3Crect x='7' y='5' width='7' height='14' rx='1.6' fill='none' stroke='white' stroke-width='1.6'/%3E%3Cpath d='M15.5 7.5a3 3 0 0 1 2 4' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --primary:#004287; --on-primary:#fff;
+  --surface:#F9F9FF; --on-surface:#191C21; --on-variant:#424751;
+  --c-low:#F3F3FA; --c:#EDEDF5; --c-high:#E7E8EF;
+  --outline-v:#C2C6D3; --tonal:#C9DAFF; --on-tonal:#1B2E4F;
+  --warn-c:#FFDBC8; --on-warn-c:#321300;
+  --r-m:12px; --r-l:20px; --r-xl:28px;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --primary:#AAC7FF; --on-primary:#002F64;
+  --surface:#111318; --on-surface:#E1E2E9; --on-variant:#C2C6D3;
+  --c-low:#191C21; --c:#1D2025; --c-high:#282A2F;
+  --outline-v:#424751; --tonal:#364766; --on-tonal:#D8E2FF;
+  --warn-c:#743400; --on-warn-c:#FFDBC8;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--surface);color:var(--on-surface);font:15px/1.6 var(--font);-webkit-text-size-adjust:100%}
+a{color:var(--primary)}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 56px}
+header{display:flex;align-items:center;gap:12px;max-width:960px;margin:0 auto;padding:14px 16px}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2361B3,#123B73);display:grid;place-items:center;flex:none}
+header b{font-size:18px;font-weight:650;flex:1;letter-spacing:-.2px}
+.btn{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--tonal);color:var(--on-tonal)}
+.btn.text{background:none;color:var(--primary);padding:8px 10px}
+.btn.big{padding:14px 28px;font-size:16px}
+.hero{background:linear-gradient(140deg,#1E5AA8,#0F3A75);color:#fff;border-radius:var(--r-xl);padding:32px 28px;margin:8px 0 20px}
+.hero h1{margin:0 0 8px;font-size:28px;line-height:1.25;letter-spacing:-.4px}
+.hero p{margin:0;color:#D8E2FF;max-width:560px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.step{background:rgba(255,255,255,.1);border-radius:var(--r-m);padding:12px 14px;font-size:14px;color:#E8EEFF}
+.step i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#123B73;font-weight:700;font-size:12px;margin-right:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--c-low);border-radius:var(--r-l);padding:22px 22px 24px}
+.card h2{margin:0 0 4px;font-size:18px}
+.muted{color:var(--on-variant)}
+.small{font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:16px 0 18px;font-size:14px}
+.kv dt{color:var(--on-variant)}
+.kv dd{margin:0;font-variant-numeric:tabular-nums;word-break:break-all}
+.mono{font-family:var(--mono);font-size:12px}
+.qr{display:flex;gap:18px;align-items:flex-start;margin-top:16px;flex-wrap:wrap}
+.qr img{width:184px;height:184px;border-radius:var(--r-m);background:#fff;padding:8px;flex:none}
+.qr ol{margin:0;padding-left:18px;font-size:14px;flex:1;min-width:200px}
+.qr li{margin-bottom:6px}
+.note{background:var(--warn-c);color:var(--on-warn-c);border-radius:var(--r-m);padding:10px 14px;font-size:13px;margin-top:14px}
+ul.tips{margin:10px 0 0;padding-left:18px;font-size:14px}
+ul.tips li{margin-bottom:6px}
+.use{margin-top:16px}
+.use code{font-family:var(--mono);font-size:13px;background:var(--c-high);padding:2px 6px;border-radius:6px}
+.empty{padding:28px 0;text-align:center;color:var(--on-variant)}
+footer{margin-top:28px;text-align:center;font-size:13px;color:var(--on-variant)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2E3036;color:#EFF0F7;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+@media (max-width:720px){
+  .grid{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .hero{padding:26px 20px}
+  .hero h1{font-size:24px}
+  .qr img{width:160px;height:160px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="6" y="4" width="8" height="16" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M16 7a4 4 0 0 1 2.6 5M17.2 3.6a8 8 0 0 1 4.2 9.4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+  <b>Phone Proxy</b>
+  <a class="btn text" href="/admin/">控制台</a>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <h1>把手机的移动数据 IP 变成代理节点</h1>
+    <p>安装 App、扫码加入服务器，这台手机就成为一个代理节点。外部设备经服务器的统一入口，使用这台手机的移动网络出口。</p>
+    <div class="steps">
+      <div class="step"><i>1</i>下载并安装 App</div>
+      <div class="step"><i>2</i>App 内扫描下方「加入二维码」</div>
+      <div class="step"><i>3</i>管理员分配账号后即可使用</div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card" id="dl">
+      <h2>下载 App</h2>
+      <div class="muted small">Android 8.0 及以上</div>
+      <div id="dl-body" class="empty">加载中…</div>
+    </section>
+
+    <section class="card" id="join">
+      <h2>加入服务器</h2>
+      <div class="muted small">在要做代理的手机上操作</div>
+      <div id="join-body" class="empty">加载中…</div>
+    </section>
+  </div>
+
+  <section class="card use" id="use">
+    <h2>怎么使用代理</h2>
+    <div class="muted small">给使用代理的电脑或手机</div>
+    <ul class="tips" id="use-body"></ul>
+  </section>
+
+  <footer>手机加入后会常驻一条通知，表示正在共享网络；随时可以在 App 里停止或退出服务器。</footer>
+</main>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){ const e=$('#toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),1800); }
+async function copy(text, what){
+  try { await navigator.clipboard.writeText(text); toast('已复制' + what); }
+  catch { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已复制' + what); }
+}
+const mb = n => (n/1048576).toFixed(1) + ' MB';
+const day = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+
+async function load(){
+  let h;
+  try {
+    const r = await fetch('/api/public/home', {cache:'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    h = await r.json();
+  } catch (e) {
+    $('#dl-body').textContent = $('#join-body').textContent = '加载失败，请刷新重试';
+    return;
+  }
+  const a = h.apk;
+  $('#dl-body').className = '';
+  $('#dl-body').innerHTML = a ? `
+    <dl class="kv">
+      <dt>版本</dt><dd>${esc(a.version)}</dd>
+      <dt>大小</dt><dd>${mb(a.size)}</dd>
+      <dt>更新</dt><dd>${day(a.updatedAt)}</dd>
+      <dt>SHA-256</dt><dd class="mono">${esc(a.sha256)}</dd>
+    </dl>
+    <a class="btn filled big" href="${esc(a.url)}" download>下载安装包</a>
+    <ul class="tips">
+      <li>安装时如提示「未知来源」，按提示允许本次安装。</li>
+      <li>华为 / 荣耀：在「应用启动管理」里把 Phone Proxy 改为手动管理，并打开自启动、关联启动、后台活动，否则后台会被系统关掉。</li>
+      <li>手机需开着移动数据；连着 WLAN 也可以，App 会单独走移动网络。</li>
+    </ul>` : `<div class="empty">安装包暂未上传，请联系管理员</div>`;
+
+  const j = h.join;
+  $('#join-body').className = '';
+  $('#join-body').innerHTML = j ? `
+    <div class="qr">
+      <img src="${j.qr}" alt="加入二维码">
+      <ol>
+        <li>打开 App，点右上角的扫码图标（或「设置 → 扫码加入」）。</li>
+        <li>扫描这个二维码，确认本机名称后点「加入」。</li>
+        <li>服务器会自动分配本机代号（如 p01），无需手填任何参数。</li>
+      </ol>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn tonal" id="cp-join">复制加入链接</button>
+    </div>
+    <div class="note">二维码只是让手机加入服务器。手机加入后不会自动对外提供代理，要由管理员把它分配给账号。</div>`
+    : `<div class="empty">管理员暂时关闭了加入，请稍后再试</div>`;
+  if (j) $('#cp-join').onclick = () => copy(j.link, '加入链接');
+
+  const g = h.gateway || {};
+  $('#use-body').innerHTML = `
+    <li>向管理员索取代理账号。</li>
+    <li>在代理软件（如 Shadowrocket、Clash）里新建节点：类型选 <b>SOCKS5</b> 或 <b>HTTP</b>，地址 <code>${esc(g.host)}</code>，端口 <code>${esc(g.port)}</code>。</li>
+    <li>用户名写 <code>账号-手机代号</code>（例如 <code>alice-p01</code>），密码是账号密码。写哪个代号，就走哪台手机的 IP。</li>`;
+}
+load();
+</script>
+</body>
+</html>

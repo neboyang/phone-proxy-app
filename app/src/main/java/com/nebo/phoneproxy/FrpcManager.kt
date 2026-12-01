@@ -136,6 +136,7 @@ class FrpcManager(private val ctx: Context) {
     }
 
     private fun launch(bin: Binary, toml: File): Process {
+        connectingSince = 0
         val cmd = if (bin.viaLinker) {
             listOf("/system/bin/linker64", bin.file.absolutePath, "-c", toml.absolutePath)
         } else {
@@ -160,6 +161,13 @@ class FrpcManager(private val ctx: Context) {
     @Volatile private var loggedIn = false
 
     /**
+     * 开始“连接服务器”的时间（0 = 不在连接中）。frpc 经本机 SOCKS5 拨号时自身的超时不生效，
+     * 实测断线后可能卡在 "try to connect" 好几分钟；ProxyService 据此超时强制重启 frpc。
+     */
+    @Volatile var connectingSince = 0L
+        private set
+
+    /**
      * 从 frpc 日志里提取关键事件，用于状态页展示。匹配的文本以 frp v0.72.0 实测输出为准：
      *   "try to connect to server..." / "login to server success" / "start proxy success" /
      *   "connect to server error: ..." / "[proxy] start error: port not allowed"
@@ -171,16 +179,20 @@ class FrpcManager(private val ctx: Context) {
         StatusStore.log("frpc", line)
         when {
             line.contains("login to server success", true) -> {
+                connectingSince = 0
                 loggedIn = true
                 set(StatusStore.FrpcState.RUNNING, "已登录 frps")
             }
             line.contains("start proxy success", true) ->
-                set(StatusStore.FrpcState.RUNNING, "已登录 frps，SOCKS5 代理已注册到远程端口")
-            line.contains("try to connect to server", true) -> if (loggedIn) {
-                loggedIn = false
-                StatusStore.lastDisconnectAt = System.currentTimeMillis()
-                StatusStore.reconnectCount++
-                set(StatusStore.FrpcState.RUNNING, "与 frps 断开，frpc 正在重连")
+                set(StatusStore.FrpcState.RUNNING, "已登录 frps，SOCKS5 代理已注册到远程端口", tunnelUp = true)
+            line.contains("try to connect to server", true) -> {
+                if (connectingSince == 0L) connectingSince = System.currentTimeMillis()
+                if (loggedIn) {
+                    loggedIn = false
+                    StatusStore.lastDisconnectAt = System.currentTimeMillis()
+                    StatusStore.reconnectCount++
+                    set(StatusStore.FrpcState.RUNNING, "与 frps 断开，frpc 正在重连")
+                }
             }
             line.contains("connect to server error", true) || line.contains("login to the server failed", true) ->
                 set(StatusStore.FrpcState.RUNNING, "连接/登录 frps 失败，frpc 会自动重试：${line.substringAfter("error:", line).trim().take(120)}")
@@ -210,7 +222,7 @@ class FrpcManager(private val ctx: Context) {
             null
         }
         val toml = File(dir, "frpc.toml")
-        toml.writeText(FrpcConfig.render(c, caPath))
+        toml.writeText(FrpcConfig.render(c, caPath, com.nebo.phoneproxy.hub.HubConfig.load(ctx)))
         // 只允许本 App 读取（包含 token）
         toml.setReadable(false, false); toml.setReadable(true, true)
         return toml
@@ -237,7 +249,9 @@ class FrpcManager(private val ctx: Context) {
         }
     }
 
-    private fun set(state: StatusStore.FrpcState, detail: String?) {
+    /** tunnelUp：只有 frps 确认代理注册成功（start proxy success）才为 true，其余任何状态变化都清掉。 */
+    private fun set(state: StatusStore.FrpcState, detail: String?, tunnelUp: Boolean = false) {
+        StatusStore.tunnelUp = tunnelUp
         StatusStore.frpcState = state
         StatusStore.frpcDetail = detail
         StatusStore.changed()

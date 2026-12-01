@@ -1,5 +1,6 @@
 package com.nebo.phoneproxy
 
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -49,6 +50,8 @@ class Socks5Server(
     private val credentials: () -> Pair<String, String>?,
     private val logger: (String) -> Unit,
     private val maxConns: Int = 512,
+    /** 内部连接（frpc 经本代理连 frps 的隧道）不计入用户连接数与流量，否则隧道里的流量会被重复统计。 */
+    private val isInternal: (host: String, port: Int) -> Boolean = { _, _ -> false },
 ) {
     private var server: ServerSocket? = null
     private var pool: ExecutorService? = null
@@ -58,7 +61,15 @@ class Socks5Server(
 
     @Volatile private var running = false
 
-    val activeConnections: Int get() = active.get()
+    private val userActive = AtomicInteger()
+    private val bytesUp = java.util.concurrent.atomic.AtomicLong()
+    private val bytesDown = java.util.concurrent.atomic.AtomicLong()
+
+    /** 用户连接数（不含隧道自身）。 */
+    val activeConnections: Int get() = userActive.get()
+    /** 用户流量累计（客户端→目标 / 目标→客户端），字节。 */
+    val totalUp: Long get() = bytesUp.get()
+    val totalDown: Long get() = bytesDown.get()
     val isRunning: Boolean get() = running && server?.isClosed == false
 
     @Throws(IOException::class)
@@ -125,8 +136,15 @@ class Socks5Server(
         val input = DataInputStream(client.getInputStream())
         val out = client.getOutputStream()
 
+        // 0. 同一端口同时支持 SOCKS5 与 HTTP 代理：首字节 0x05 是 SOCKS5，否则按 HTTP 处理
+        val first = input.read()
+        if (first < 0) return
+        if (first != 5) {
+            handleHttp(client, first, input, out)
+            return
+        }
+
         // 1. 方法协商
-        if (input.readUnsignedByte() != 5) return
         val nMethods = input.readUnsignedByte()
         val methods = ByteArray(nMethods).also { input.readFully(it) }
         val creds = credentials()
@@ -172,13 +190,17 @@ class Socks5Server(
         try {
             remote = connectOut(dst)
         } catch (e: NoEgressNetworkException) {
+            logger("出站失败 ${dst.host}:${dst.port}：没有蜂窝网络")
             reply(out, REP_NETWORK_UNREACHABLE, null); return
         } catch (e: UnknownHostException) {
+            logger("出站失败 ${dst.host}:${dst.port}：域名解析失败 ${e.message ?: ""}")
             reply(out, REP_HOST_UNREACHABLE, null); return
         } catch (e: SocketTimeoutException) {
+            logger("出站失败 ${dst.host}:${dst.port}：连接超时")
             reply(out, REP_TTL_EXPIRED, null); return
         } catch (e: IOException) {
             val msg = e.message ?: ""
+            logger("出站失败 ${dst.host}:${dst.port}：${e.javaClass.simpleName} $msg")
             val rep = when {
                 msg.contains("ECONNREFUSED") || msg.contains("refused", true) -> REP_CONN_REFUSED
                 msg.contains("ENETUNREACH") -> REP_NETWORK_UNREACHABLE
@@ -186,17 +208,131 @@ class Socks5Server(
             }
             reply(out, rep, null); return
         }
-        clients += remote
         try {
             reply(out, REP_SUCCEEDED, InetSocketAddress(remote.localAddress, remote.localPort))
+        } catch (e: IOException) {
+            runCatching { remote.close() }
+            return
+        }
+        relay(client, input, out, remote, dst)
+    }
+
+    /** 双向转发直到任一端关闭；用户连接计入连接数与流量，隧道自身的内部连接不计。 */
+    private fun relay(client: Socket, input: InputStream, out: OutputStream, remote: Socket, dst: Address) {
+        clients += remote
+        val internal = isInternal(dst.host, dst.port)
+        val up = if (internal) null else bytesUp
+        val down = if (internal) null else bytesDown
+        if (!internal) userActive.incrementAndGet()
+        try {
             client.soTimeout = 0
-            pool?.submit { pumpUpstream(input, remote) } ?: return
-            pumpDownstream(remote.getInputStream(), out)
+            pool?.submit { pumpUpstream(input, remote, up) } ?: return
+            pumpDownstream(remote.getInputStream(), out, down)
         } finally {
+            if (!internal) userActive.decrementAndGet()
             clients -= remote
             runCatching { remote.close() }
         }
     }
+
+    /**
+     * HTTP 代理（与 SOCKS5 共用同一端口，按首字节区分）：iPhone/Mac 系统的「Wi‑Fi → 配置代理」只支持 HTTP 代理，
+     * 不支持 SOCKS5。支持 CONNECT（HTTPS 等任意 TCP）与绝对 URI 的普通 HTTP 请求；认证用 Proxy-Authorization: Basic，
+     * 账号与 SOCKS5 相同。头部逐字节读到空行为止，后面的数据（如 TLS ClientHello）原样留在流里交给转发。
+     */
+    private fun handleHttp(client: Socket, firstByte: Int, input: InputStream, out: OutputStream) {
+        val head = ByteArrayOutputStream().apply { write(firstByte) }
+        // 滚动保存最近 4 个字节，等于 \r\n\r\n（0x0D0A0D0A）即头部结束
+        var last4 = firstByte
+        while (last4 != 0x0D0A0D0A) {
+            val b = input.read()
+            if (b < 0) return
+            head.write(b)
+            last4 = (last4 shl 8) or b
+            if (head.size() > HTTP_HEADER_MAX) { httpReply(out, 431, "Request Header Fields Too Large"); return }
+        }
+        val text = String(head.toByteArray(), Charsets.ISO_8859_1)
+        val lines = text.split("\r\n")
+        val reqLine = lines.first().split(' ')
+        if (reqLine.size < 3) { httpReply(out, 400, "Bad Request"); return }
+        val method = reqLine[0]
+        val target = reqLine[1]
+        val version = reqLine[2]
+        val headers = lines.drop(1).filter { it.isNotEmpty() }
+
+        // 认证
+        val creds = credentials()
+        if (creds != null) {
+            val auth = headers.firstOrNull { it.startsWith("Proxy-Authorization:", ignoreCase = true) }
+                ?.substringAfter(':')?.trim()
+            val ok = auth != null && auth.startsWith("Basic ", ignoreCase = true) && runCatching {
+                val pair = String(java.util.Base64.getDecoder().decode(auth.substring(6).trim()), Charsets.UTF_8)
+                MessageDigest.isEqual(pair.toByteArray(), "${creds.first}:${creds.second}".toByteArray())
+            }.getOrDefault(false)
+            if (!ok) {
+                if (auth != null) logger("HTTP 代理认证失败，来自 ${client.inetAddress.hostAddress}")
+                out.write(
+                    ("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"Phone Proxy\"\r\n" +
+                        "Content-Length: 0\r\nConnection: close\r\n\r\n").toByteArray()
+                )
+                out.flush()
+                return
+            }
+        }
+
+        if (method.equals("CONNECT", ignoreCase = true)) {
+            val host = target.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
+            val port = target.substringAfterLast(':', "443").toIntOrNull() ?: 443
+            val dst = Address(host, literalIp(host), port)
+            val remote = openForHttp(dst, out) ?: return
+            out.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray()); out.flush()
+            relay(client, input, out, remote, dst)
+            return
+        }
+
+        // 普通 HTTP：只接受绝对 URI（代理请求的标准形式）
+        if (!target.startsWith("http://", ignoreCase = true)) { httpReply(out, 400, "Bad Request"); return }
+        val rest = target.substring(7)
+        val authority = rest.substringBefore('/')
+        val path = "/" + rest.substringAfter('/', "")
+        val host = authority.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
+        val port = if (authority.contains(':') && !authority.endsWith("]")) authority.substringAfterLast(':').toIntOrNull() ?: 80 else 80
+        val dst = Address(host, literalIp(host), port)
+        val remote = openForHttp(dst, out) ?: return
+        val fwd = StringBuilder("$method $path $version\r\n")
+        headers.filterNot {
+            it.startsWith("Proxy-", ignoreCase = true) || it.startsWith("Connection:", ignoreCase = true)
+        }.forEach { fwd.append(it).append("\r\n") }
+        // 每条连接只服务一个目标：让客户端对下一个请求重新建连
+        fwd.append("Connection: close\r\n\r\n")
+        try {
+            remote.getOutputStream().apply { write(fwd.toString().toByteArray(Charsets.ISO_8859_1)); flush() }
+        } catch (e: IOException) {
+            runCatching { remote.close() }
+            httpReply(out, 502, "Bad Gateway"); return
+        }
+        relay(client, input, out, remote, dst)
+    }
+
+    private fun openForHttp(dst: Address, out: OutputStream): Socket? = try {
+        connectOut(dst)
+    } catch (e: Exception) {
+        logger("出站失败 ${dst.host}:${dst.port}（HTTP 代理）：${e.javaClass.simpleName} ${e.message ?: ""}")
+        httpReply(out, if (e is SocketTimeoutException) 504 else 502, if (e is SocketTimeoutException) "Gateway Timeout" else "Bad Gateway")
+        null
+    }
+
+    private fun httpReply(out: OutputStream, code: Int, msg: String) {
+        runCatching {
+            out.write("HTTP/1.1 $code $msg\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); out.flush()
+        }
+    }
+
+    /** IP 字面量直接用，不发 DNS；域名返回 null 交给出站时在蜂窝网络上解析。 */
+    private fun literalIp(host: String): InetAddress? =
+        if (host.isNotEmpty() && (host.contains(':') || host.all { it.isDigit() || it == '.' })) runCatching { InetAddress.getByName(host) }.getOrNull() else null
+
+
 
     private fun connectOut(dst: Address): Socket {
         val addrs = if (dst.ip != null) arrayOf(dst.ip) else egress.resolve(dst.host)
@@ -218,7 +354,7 @@ class Socks5Server(
     }
 
     /** 客户端 → 目标。客户端 EOF 后对目标半关闭，并给下行一个空闲超时兜底，避免目标不关连接时线程悬挂。 */
-    private fun pumpUpstream(src: InputStream, remote: Socket) {
+    private fun pumpUpstream(src: InputStream, remote: Socket, counter: java.util.concurrent.atomic.AtomicLong?) {
         val dst = remote.getOutputStream()
         val buf = ByteArray(16 * 1024)
         try {
@@ -226,6 +362,7 @@ class Socks5Server(
                 val n = src.read(buf)
                 if (n < 0) break
                 dst.write(buf, 0, n)
+                counter?.addAndGet(n.toLong())
             }
         } catch (_: IOException) {
         } finally {
@@ -235,13 +372,14 @@ class Socks5Server(
     }
 
     /** 目标 → 客户端。结束时由调用方关闭两端，客户端侧的上行读取也随之退出。 */
-    private fun pumpDownstream(src: InputStream, dst: OutputStream) {
+    private fun pumpDownstream(src: InputStream, dst: OutputStream, counter: java.util.concurrent.atomic.AtomicLong?) {
         val buf = ByteArray(16 * 1024)
         try {
             while (true) {
                 val n = src.read(buf)
                 if (n < 0) break
                 dst.write(buf, 0, n)
+                counter?.addAndGet(n.toLong())
             }
         } catch (_: IOException) {
         }
@@ -387,6 +525,7 @@ class Socks5Server(
     companion object {
         private const val HANDSHAKE_TIMEOUT_MS = 15_000
         private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val HTTP_HEADER_MAX = 16 * 1024
         private const val HALF_CLOSE_IDLE_MS = 60_000
 
         private const val METHOD_NONE = 0x00

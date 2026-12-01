@@ -1,0 +1,5 @@
+# Append to /etc/caddy/Caddyfile, then: caddy validate && systemctl reload caddy
+# sslip.io needs no DNS changes: frp.<a-b-c-d>.sslip.io resolves to a.b.c.d and Caddy gets a public cert automatically.
+frp.134-185-82-182.sslip.io {
+	reverse_proxy 127.0.0.1:7000
+}

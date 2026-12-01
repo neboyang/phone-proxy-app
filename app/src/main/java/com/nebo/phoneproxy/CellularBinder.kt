@@ -6,9 +6,11 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.SystemClock
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.Socket
+import java.net.UnknownHostException
 
 /**
  * 蜂窝网络锁定 —— 思路来自 5G Proxy Pro（tokyoxpa3/5G-Proxy-Pro，MIT）
@@ -31,6 +33,15 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
     @Volatile var current: Network? = null
         private set
 
+    companion object {
+        /** 正在服务的那个实例（出口 IP 查询要用代理实际绑定的同一个蜂窝 Network，而不是系统列表里随便一个）。 */
+        @Volatile var active: CellularBinder? = null
+        private const val RENEW_MIN_INTERVAL_MS = 5_000L
+        private const val RENEW_WAIT_MS = 4_000L
+    }
+    private var lastRenewAt = 0L
+
+    @Synchronized
     fun start() {
         if (callback != null) return
         val request = NetworkRequest.Builder()
@@ -44,6 +55,7 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
                 StatusStore.cellularNetwork = network.toString()
                 StatusStore.cellularError = null
                 if (prev != null && prev != network) StatusStore.cellularRebinds++
+                StatusStore.cellularLinkGen++
                 StatusStore.log("cell", "蜂窝网络可用：$network" + if (prev != null && prev != network) "（替换 $prev，新连接改绑新网络）" else "")
                 onChange()
             }
@@ -52,6 +64,7 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
                 // 同一个 Network 换了地址（运营商重新分配 IP）也算一次重建：旧连接四元组已失效，
                 // 新连接会用新的本地地址；这里只记录，连接级别的失效由各自的读写报错处理。
                 if (network == current) {
+                    StatusStore.cellularLinkGen++
                     StatusStore.log("cell", "蜂窝链路属性变化：${lp.linkAddresses.joinToString { it.address.hostAddress ?: "?" }}")
                     onChange()
                 }
@@ -84,6 +97,7 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
         }
     }
 
+    @Synchronized
     fun stop() {
         callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
         callback = null
@@ -95,10 +109,67 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
         current ?: throw NoEgressNetworkException()
 
     /** 在蜂窝网络上解析域名；IP 字面量不会发 DNS 请求。 */
-    override fun resolve(host: String): Array<InetAddress> = requireNetwork().getAllByName(host)
+    override fun resolve(host: String): Array<InetAddress> = try {
+        requireNetwork().getAllByName(host)
+    } catch (e: UnknownHostException) {
+        // 网络被系统收回时，DNS 会报“No address associated with hostname”而不是网络错误：先确认是不是网络本身坏了
+        if (usable()) throw e
+        renewAndWait("DNS 失败且无法绑定")
+        requireNetwork().getAllByName(host)
+    }
+
+    /**
+     * 当前持有的蜂窝 Network 是否还能用：试着把一个 socket 绑上去。
+     * EMUI 在连着 WiFi 时会悄悄收回应用对蜂窝网络的使用权（bindSocket 报 EPERM），却不回调 onLost。
+     */
+    fun usable(): Boolean {
+        val n = current ?: return false
+        return try {
+            Socket().use { n.bindSocket(it) }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** 放弃当前网络请求、重新申请一个蜂窝网络（限频：5 秒内最多一次）。 */
+    @Synchronized
+    fun renew(reason: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRenewAt < RENEW_MIN_INTERVAL_MS) return
+        lastRenewAt = now
+        StatusStore.log("cell", "蜂窝网络不可用（$reason），重新申请")
+        callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        callback = null
+        current = null
+        StatusStore.cellularNetwork = null
+        StatusStore.cellularRebinds++
+        onChange()
+        start()
+    }
+
+    /** 重新申请并等新网络就绪（最多 [RENEW_WAIT_MS]），供连接线程在失败后重试一次。 */
+    private fun renewAndWait(reason: String) {
+        renew(reason)
+        val end = SystemClock.elapsedRealtime() + RENEW_WAIT_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            if (usable()) return
+            Thread.sleep(100)
+        }
+    }
 
     /** 创建一条已绑定到蜂窝网络的 TCP socket（未连接）。 */
     override fun newTcpSocket(): Socket {
+        return try {
+            boundTcpSocket()
+        } catch (e: Exception) {
+            if (e is NoEgressNetworkException) throw e
+            renewAndWait("绑定失败：${e.message}")
+            boundTcpSocket()
+        }
+    }
+
+    private fun boundTcpSocket(): Socket {
         val net = requireNetwork()
         val s = Socket()
         try {
@@ -111,7 +182,15 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
     }
 
     /** 创建一条已绑定到蜂窝网络的 UDP socket。 */
-    override fun newUdpSocket(): DatagramSocket {
+    override fun newUdpSocket(): DatagramSocket = try {
+        boundUdpSocket()
+    } catch (e: Exception) {
+        if (e is NoEgressNetworkException) throw e
+        renewAndWait("UDP 绑定失败：${e.message}")
+        boundUdpSocket()
+    }
+
+    private fun boundUdpSocket(): DatagramSocket {
         val net = requireNetwork()
         val ds = DatagramSocket()
         try {
@@ -122,4 +201,5 @@ class CellularBinder(context: Context, private val onChange: () -> Unit) : Egres
         }
         return ds
     }
+
 }

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Phone Proxy 控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231E5AA8'/%3E%3Crect x='7' y='5' width='7' height='14' rx='1.6' fill='none' stroke='white' stroke-width='1.6'/%3E%3Cpath d='M15.5 7.5a3 3 0 0 1 2 4' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --primary:#004287; --on-primary:#fff; --pc:#1E5AA8; --on-pc:#F2F5FF;
+  --surface:#F9F9FF; --on-surface:#191C21; --on-variant:#424751;
+  --c-low:#F3F3FA; --c:#EDEDF5; --c-high:#E7E8EF; --c-highest:#E1E2E9;
+  --outline:#737782; --outline-v:#C2C6D3;
+  --ok:#006D43; --ok-c:#92F7BC; --on-ok-c:#002111;
+  --warn:#974806; --warn-c:#FFDBC8; --on-warn-c:#321300;
+  --err:#BA1A1A; --err-c:#FFDAD6; --on-err-c:#93000A;
+  --r-s:8px; --r-m:12px; --r-l:20px; --r-xl:28px;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --primary:#AAC7FF; --on-primary:#002F64; --pc:#1E5AA8; --on-pc:#F2F5FF;
+  --surface:#111318; --on-surface:#E1E2E9; --on-variant:#C2C6D3;
+  --c-low:#191C21; --c:#1D2025; --c-high:#282A2F; --c-highest:#33353A;
+  --outline:#8C919C; --outline-v:#424751;
+  --ok:#76DAA1; --ok-c:#005231; --on-ok-c:#92F7BC;
+  --warn:#FFB68A; --warn-c:#743400; --on-warn-c:#FFDBC8;
+  --err:#FFB4AB; --err-c:#93000A; --on-err-c:#FFDAD6;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--surface);color:var(--on-surface);font:15px/1.55 var(--font);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 48px}
+header.bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid transparent}
+header.bar.scrolled{background:var(--c);border-color:var(--outline-v)}
+.bar-in{max-width:1040px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2361B3,#123B73);display:grid;place-items:center;flex:none}
+.bar h1{font-size:18px;margin:0;font-weight:650;flex:1;letter-spacing:-.2px}
+.tabs{display:flex;gap:4px;max-width:1040px;margin:0 auto;padding:0 16px 8px}
+.tab{border:0;background:none;padding:8px 14px;border-radius:999px;color:var(--on-variant);font-weight:550;cursor:pointer}
+.tab.on{background:#C9DAFF;color:#1B2E4F}
+@media (prefers-color-scheme: dark){.tab.on{background:#364766;color:#D8E2FF}}
+.btn{border:0;border-radius:999px;padding:9px 18px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:#C9DAFF;color:#1B2E4F}
+@media (prefers-color-scheme: dark){.btn.tonal{background:#364766;color:#D8E2FF}}
+.btn.text{background:none;color:var(--primary);padding:9px 10px}
+.btn.danger{background:none;color:var(--err);padding:9px 10px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:6px 12px;font-size:13px}
+.card{background:var(--c-low);border-radius:var(--r-l);padding:18px 20px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.sec{display:flex;align-items:center;gap:8px;margin:20px 0 10px}
+.sec h2{font-size:14px;font-weight:650;color:var(--on-variant);margin:0;flex:1}
+.muted{color:var(--on-variant)}
+.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.dot{width:8px;height:8px;min-width:8px;min-height:8px;aspect-ratio:1;border-radius:50%;display:inline-block;flex:0 0 8px}
+.dot.ok{background:var(--ok)} .dot.idle{background:var(--outline)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+.pill{display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:3px 10px;border-radius:999px;background:var(--c-high);font-size:12.5px;color:var(--on-variant)}
+.dev-head{display:flex;align-items:flex-start;gap:12px}
+.slug{font-family:var(--mono);font-weight:700;font-size:13px;background:var(--pc);color:var(--on-pc);padding:3px 9px;border-radius:var(--r-s)}
+.dev-ip{font-size:24px;font-weight:650;letter-spacing:-.4px;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;font-size:13.5px}
+.kv dt{color:var(--on-variant)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:4px;margin:14px -8px -6px}
+.result{margin-top:10px;font-size:13px;padding:8px 12px;border-radius:var(--r-s);background:var(--c-high)}
+.result .ips{font-family:var(--mono);font-size:12px;white-space:nowrap;overflow-x:auto;margin-top:2px;font-variant-numeric:tabular-nums}
+.empty{text-align:center;padding:48px 16px}
+.empty .ic{width:64px;height:64px;border-radius:50%;background:#C9DAFF;margin:0 auto 14px;display:grid;place-items:center}
+@media (prefers-color-scheme: dark){.empty .ic{background:#364766}}
+input[type=text],input[type=password],textarea,select{width:100%;padding:12px 14px;border-radius:var(--r-s);border:1px solid var(--outline);background:transparent;outline:none}
+input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+label.f{display:block;margin:12px 0}
+label.f span{display:block;font-size:13px;color:var(--on-variant);margin-bottom:6px}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--primary)}
+.login{min-height:100vh;display:grid;place-items:center;padding:16px}
+.login .card{width:100%;max-width:380px;padding:28px}
+.form-err{color:var(--err);font-size:13px;min-height:20px;margin-top:8px}
+dialog{border:0;border-radius:var(--r-xl);padding:0;background:var(--c-low);color:var(--on-surface);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg{padding:24px;overflow:auto;max-height:calc(100vh - 48px)}
+.dlg h3{margin:0 0 4px;font-size:20px;font-weight:650}
+.dlg-act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.conn{border-top:1px solid var(--outline-v);padding:14px 0;display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start}
+.conn img{width:120px;height:120px;border-radius:var(--r-m);background:#fff;padding:6px}
+.code{display:flex;gap:6px;align-items:center;background:var(--c-highest);border-radius:var(--r-s);padding:6px 6px 6px 10px;margin-top:6px}
+.code .mono{flex:1}
+.copy{border:0;background:none;color:var(--primary);cursor:pointer;padding:4px 8px;font-size:13px;font-weight:600;flex:none}
+.join{display:grid;grid-template-columns:240px 1fr;gap:24px;align-items:center}
+.join img{width:240px;height:240px;background:#fff;border-radius:var(--r-l);padding:10px}
+@media (max-width:600px){.join{grid-template-columns:1fr}.join img{margin:0 auto}.conn{grid-template-columns:1fr}.conn img{margin:0 auto}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2E3036;color:#F0F0F7;padding:10px 18px;border-radius:var(--r-s);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.acc{display:flex;align-items:center;gap:12px}
+.acc .av{width:40px;height:40px;border-radius:50%;background:#C9DAFF;color:#1B2E4F;display:grid;place-items:center;font-weight:700;flex:none}
+@media (prefers-color-scheme: dark){.acc .av{background:#364766;color:#D8E2FF}}
+/* 隐藏滚动条但保持可滚动：切换页签时页面宽度不跳动 */
+html{scrollbar-width:none;-ms-overflow-style:none} html::-webkit-scrollbar{width:0;height:0;display:none}
+.dlg{scrollbar-width:none;-ms-overflow-style:none} .dlg::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login hidden">
+  <form class="card" id="loginForm" autocomplete="on">
+    <div class="row" style="gap:12px;margin-bottom:18px">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="6" y="4" width="8" height="16" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M16 7a4 4 0 0 1 2.6 5M17.2 3.6a8 8 0 0 1 4.2 9.4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+      <div><b style="font-size:18px">Phone Proxy 控制台</b><div class="muted small">管理手机节点与账号</div></div>
+    </div>
+    <label class="f"><span>管理员密码</span><input type="password" id="pw" autocomplete="current-password" required></label>
+    <button class="btn filled" style="width:100%;justify-content:center;padding:12px" type="submit">登录</button>
+    <div class="form-err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="appView" class="hidden">
+  <header class="bar" id="bar">
+    <div class="bar-in">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="6" y="4" width="8" height="16" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M16 7a4 4 0 0 1 2.6 5M17.2 3.6a8 8 0 0 1 4.2 9.4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+      <h1>Phone Proxy 控制台</h1>
+      <button class="btn text sm" id="logout">退出</button>
+    </div>
+    <nav class="tabs">
+      <button class="tab on" data-tab="devices">手机</button>
+      <button class="tab" data-tab="accounts">账号</button>
+      <button class="tab" data-tab="join">加入</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section id="tab-devices"></section>
+    <section id="tab-accounts" class="hidden"></section>
+    <section id="tab-join" class="hidden"></section>
+  </main>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+let CSRF = '', STATE = null, TAB = 'devices';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
+const fmtBytes = b => { b = +b || 0; if (b < 1024) return b + ' B'; if (b < 1048576) return (b/1024).toFixed(1) + ' KB'; if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB'; return (b/1073741824).toFixed(2) + ' GB'; };
+const ago = t => { if (!t) return '从未'; const s = (Date.now() - new Date(t)) / 1000; if (s < 60) return Math.max(0, Math.round(s)) + ' 秒前'; if (s < 3600) return Math.round(s/60) + ' 分钟前'; if (s < 86400) return Math.round(s/3600) + ' 小时前'; return Math.round(s/86400) + ' 天前'; };
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, { method: opt.method || 'GET', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+    body: opt.body ? JSON.stringify(opt.body) : undefined });
+  let data = null; try { data = await r.json(); } catch (_) {}
+  if (r.status === 401 && !path.endsWith('/login')) { showLogin(); throw new Error('请先登录'); }
+  if (!r.ok) throw new Error((data && data.error) || ('请求失败 ' + r.status));
+  return data;
+}
+
+function showLogin() { $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#pw').focus(); }
+function showApp() { $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden'); }
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try { const d = await api('/api/admin/login', { method: 'POST', body: { password: $('#pw').value } }); CSRF = d.csrf; $('#pw').value = ''; showApp(); await refresh(); }
+  catch (err) { $('#loginErr').textContent = err.message; }
+});
+$('#logout').onclick = async () => { await api('/api/admin/logout', { method: 'POST' }).catch(() => {}); CSRF = ''; showLogin(); };
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { TAB = b.dataset.tab; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); ['devices','accounts','join'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== TAB)); render(); });
+window.addEventListener('scroll', () => $('#bar').classList.toggle('scrolled', scrollY > 4));
+
+async function refresh() { STATE = await api('/api/admin/state'); render(); }
+// 自动刷新：页面可见、已登录、没有打开弹窗时每 10 秒拉一次；切回标签页立即刷新
+function autoRefreshOk() { return !document.hidden && CSRF && !$('#appView').classList.contains('hidden') && !$('#dlg').open; }
+setInterval(() => { if (autoRefreshOk()) refresh().catch(() => {}); }, 10000);
+document.addEventListener('visibilitychange', () => { if (autoRefreshOk()) refresh().catch(() => {}); });
+function render() { if (!STATE) return; renderDevices(); renderAccounts(); renderJoin(); }
+
+const statusOf = d => !d.enabled ? ['已停用','idle'] : d.online ? ['在线','ok'] : d.tunnel ? ['无心跳','warn'] : ['离线','err'];
+
+// 命令结果：换 IP 成功时拆成「标题 · 时间」+ 单独一行等宽「旧 IP → 新 IP」，避免两个长 IP 折行
+function resultHtml(r) {
+  const mark = r.ok ? '✓' : (r.message.startsWith('已下发') ? '…' : '✗');
+  const m = /^已更换[：:]\s*(\S+)\s*→\s*(\S+)$/.exec(r.message || '');
+  if (m) return `<div class="result">${mark} 已换 IP<span class="muted"> · ${ago(r.at)}</span><div class="ips">${esc(m[1])} → ${esc(m[2])}</div></div>`;
+  return `<div class="result">${mark} ${esc(r.message)}<span class="muted"> · ${ago(r.at)}</span></div>`;
+}
+
+function renderDevices() {
+  const el = $('#tab-devices'), ds = STATE.devices;
+  const online = ds.filter(d => d.online).length;
+  let h = `<div class="sec"><h2>手机 ${ds.length} 台 · 在线 ${online} 台</h2><button class="btn text sm" onclick="refresh()">刷新</button></div>`;
+  if (!ds.length) {
+    h += `<div class="card empty"><div class="ic"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div>
+      <b>还没有手机加入</b><p class="muted small">在要做代理的手机上安装 App，扫描「加入」页的二维码即可。</p><button class="btn tonal" onclick="go('join')">查看加入二维码</button></div>`;
+    el.innerHTML = h; return;
+  }
+  h += '<div class="grid">' + ds.map(d => {
+    const [label, lv] = statusOf(d), s = d.status || {};
+    const res = d.lastResult ? resultHtml(d.lastResult) : '';
+    return `<div class="card">
+      <div class="dev-head"><span class="slug">${esc(d.slug)}</span><div style="flex:1;min-width:0"><b>${esc(d.name)}</b><div class="muted small">${esc(d.model || '')}${multiNode() ? ' · 节点 ' + esc(d.nodeName || '') : ''}</div></div><span class="pill"><span class="dot ${lv}"></span>${label}</span></div>
+      <div class="dev-ip">${esc(s.egressIp || '—')}</div><div class="muted small">${esc(s.egressPlace || (d.online ? '' : '出口未知'))}</div>
+      <dl class="kv">
+        <dt>最后心跳</dt><dd>${ago(d.lastSeen)}</dd>
+        <dt>电量</dt><dd>${s.battery ? s.battery + '%' + (s.charging ? ' · 充电中' : '') : '—'}</dd>
+        <dt>当前连接</dt><dd>${s.conns || 0}</dd>
+        <dt>经网关流量</dt><dd>↑ ${fmtBytes(d.totalUp)} · ↓ ${fmtBytes(d.totalDown)}</dd>
+        <dt>App 版本</dt><dd>${esc(s.appVersion || '—')}</dd>
+      </dl>${res}
+      <div class="actions">
+        <button class="btn text sm" ${!d.online || !s.rotateCapable ? 'disabled title="手机离线或未激活换 IP"' : ''} onclick="cmd('${d.id}','rotate')">换 IP</button>
+        <button class="btn text sm" ${!d.online ? 'disabled' : ''} onclick="cmd('${d.id}','restart')">重启</button>
+        <button class="btn text sm" onclick="editDevice('${d.id}')">编辑</button>
+        <button class="btn text sm" onclick="toggleDevice('${d.id}',${!d.enabled})">${d.enabled ? '停用' : '启用'}</button>
+        <button class="btn danger sm" onclick="delDevice('${d.id}')">删除</button>
+      </div></div>`;
+  }).join('') + '</div>';
+  el.innerHTML = h;
+}
+
+async function cmd(id, type) {
+  const names = { rotate: '换 IP（移动数据会断开 10–20 秒）', restart: '重启代理服务' };
+  if (!confirm('确定' + names[type] + '？')) return;
+  try { await api(`/api/admin/device/${id}/command`, { method: 'POST', body: { type } }); toast('已下发，手机下次心跳时执行'); refresh(); } catch (e) { toast(e.message); }
+}
+async function toggleDevice(id, en) { try { await api(`/api/admin/device/${id}`, { method: 'PATCH', body: { enabled: en } }); toast(en ? '已启用' : '已停用，隧道将被拒绝'); refresh(); } catch (e) { toast(e.message); } }
+async function delDevice(id) { if (!confirm('删除后这台手机需要重新扫码加入，确定删除？')) return; try { await api(`/api/admin/device/${id}`, { method: 'DELETE' }); toast('已删除'); refresh(); } catch (e) { toast(e.message); } }
+function multiNode() { return (STATE.nodes || []).length > 1; }
+function editDevice(id) {
+  const d = STATE.devices.find(x => x.id === id);
+  const nodeSel = multiNode() ? `<label class="f"><span>所在节点（手机连哪个节点的隧道，使用者连该节点的入口）</span><select id="eNode">${STATE.nodes.map(n => `<option value="${esc(n.id)}"${n.id === d.node ? ' selected' : ''}>${esc(n.name)} · ${esc(n.gateway)}${!n.local && !n.reporting ? '（节点未上报）' : ''}</option>`).join('')}</select></label>
+    <p class="muted small">改节点后，手机下次心跳（最长约 30 秒）自动切换隧道（需要 App 0.6.0 及以上；旧版 App 会连不上，先升级再改）。使用者要改连新节点的入口地址。</p>` : '';
+  openDlg(`<h3>编辑手机</h3><p class="muted small">代号会出现在连接用户名里（账号-代号），修改后需要把新的连接信息发给使用者。</p>
+    <label class="f"><span>名称</span><input type="text" id="eName" value="${esc(d.name)}" maxlength="24"></label>
+    <label class="f"><span>代号（1–12 位小写字母或数字）</span><input type="text" id="eSlug" value="${esc(d.slug)}" maxlength="12"></label>
+    ${nodeSel}
+    <div class="form-err" id="eErr"></div>
+    <div class="dlg-act"><button class="btn text" onclick="closeDlg()">取消</button><button class="btn filled" id="eSave">保存</button></div>`);
+  $('#eSave').onclick = async () => { try { await api(`/api/admin/device/${id}`, { method: 'PATCH', body: Object.assign({ name: $('#eName').value, slug: $('#eSlug').value }, $('#eNode') ? { node: $('#eNode').value } : {}) }); closeDlg(); toast('已保存'); refresh(); } catch (e) { $('#eErr').textContent = e.message; } };
+}
+
+function renderAccounts() {
+  const el = $('#tab-accounts'), as = STATE.accounts;
+  let h = `<div class="sec"><h2>账号 ${as.length} 个</h2><button class="btn filled sm" onclick="editAccount()">新建账号</button></div>`;
+  if (!as.length) { h += `<div class="card empty"><b>还没有账号</b><p class="muted small">账号用来连接统一入口。自己用建一个即可；分给别人用就每人建一个，并勾选他能用的手机。</p><button class="btn tonal" onclick="editAccount()">新建账号</button></div>`; el.innerHTML = h; return; }
+  h += '<div class="grid">' + as.map(a => {
+    const devs = a.devices.includes('*') ? '全部手机' : (a.devices.length ? a.devices.map(id => (STATE.devices.find(d => d.id === id) || {}).slug).filter(Boolean).join('、') : '未分配手机');
+    return `<div class="card"><div class="acc"><div class="av">${esc(a.name[0].toUpperCase())}</div><div style="flex:1;min-width:0"><b>${esc(a.name)}</b><div class="muted small">${esc(a.note || '无备注')}</div></div><span class="pill"><span class="dot ${a.enabled ? 'ok' : 'idle'}"></span>${a.enabled ? '启用' : '停用'}</span></div>
+      <dl class="kv"><dt>可用手机</dt><dd>${esc(devs)}</dd><dt>累计流量</dt><dd>↑ ${fmtBytes(a.totalUp)} · ↓ ${fmtBytes(a.totalDown)}</dd></dl>
+      <div class="actions"><button class="btn tonal sm" onclick="showConn('${a.name}')">连接信息</button><button class="btn text sm" onclick="editAccount('${a.name}')">编辑</button><button class="btn text sm" onclick="toggleAcc('${a.name}',${!a.enabled})">${a.enabled ? '停用' : '启用'}</button><button class="btn danger sm" onclick="delAcc('${a.name}')">删除</button></div></div>`;
+  }).join('') + '</div>';
+  el.innerHTML = h;
+}
+
+function editAccount(name) {
+  const a = name ? STATE.accounts.find(x => x.name === name) : null, all = !a || a.devices.includes('*');
+  const devBoxes = STATE.devices.map(d => `<label class="chk"><input type="checkbox" class="devchk" value="${d.id}" ${a && (all || a.devices.includes(d.id)) ? 'checked' : ''}><span><b class="mono">${esc(d.slug)}</b> ${esc(d.name)}</span></label>`).join('') || '<p class="muted small">还没有手机加入。</p>';
+  openDlg(`<h3>${a ? '编辑账号' : '新建账号'}</h3>
+    <label class="f"><span>账号名（2–20 位小写字母、数字或下划线，不能含 -）</span><input type="text" id="aName" value="${esc(a ? a.name : '')}" ${a ? 'disabled' : ''} maxlength="20" autocomplete="off"></label>
+    <label class="f"><span>${a ? '新密码（留空不修改；填「随机」生成新密码）' : '密码（留空自动生成）'}</span><input type="text" id="aPass" autocomplete="off"></label>
+    <label class="f"><span>备注</span><input type="text" id="aNote" value="${esc(a ? a.note : '')}" maxlength="60"></label>
+    <div class="f"><span class="muted small">可用手机</span>
+      <label class="chk"><input type="checkbox" id="aAll" ${all ? 'checked' : ''}><span><b>全部手机</b>（包括以后加入的）</span></label>
+      <div id="aDevs" class="${all ? 'hidden' : ''}">${devBoxes}</div></div>
+    <div class="form-err" id="aErr"></div>
+    <div class="dlg-act"><button class="btn text" onclick="closeDlg()">取消</button><button class="btn filled" id="aSave">保存</button></div>`);
+  $('#aAll').onchange = e => $('#aDevs').classList.toggle('hidden', e.target.checked);
+  $('#aSave').onclick = async () => {
+    const devices = $('#aAll').checked ? ['*'] : [...document.querySelectorAll('.devchk:checked')].map(x => x.value);
+    let pw = $('#aPass').value.trim(); const body = { note: $('#aNote').value, devices };
+    try {
+      if (a) { if (pw) body.password = pw === '随机' ? '' : pw; await api(`/api/admin/account/${a.name}`, { method: 'PATCH', body }); closeDlg(); toast('已保存'); await refresh(); if (pw) showConn(a.name); }
+      else { body.name = $('#aName').value; if (pw) body.password = pw; await api('/api/admin/account', { method: 'POST', body }); closeDlg(); toast('账号已创建'); await refresh(); showConn(body.name.toLowerCase()); }
+    } catch (e) { $('#aErr').textContent = e.message; }
+  };
+}
+async function toggleAcc(n, en) { try { await api(`/api/admin/account/${n}`, { method: 'PATCH', body: { enabled: en } }); refresh(); } catch (e) { toast(e.message); } }
+async function delAcc(n) { if (!confirm('删除账号 ' + n + '？使用它的设备将无法再连接。')) return; try { await api(`/api/admin/account/${n}`, { method: 'DELETE' }); refresh(); } catch (e) { toast(e.message); } }
+
+async function showConn(name) {
+  const a = STATE.accounts.find(x => x.name === name); let list;
+  try { list = await api(`/api/admin/account/${name}/connections`); } catch (e) { toast(e.message); return; }
+  const g = STATE.gateway;
+  const rows = list.length ? list.map(c => `<div class="conn"><img src="${c.qr}" alt="二维码">
+      <div><div class="row"><span class="slug">${esc(c.slug)}</span><b>${esc(c.name)}</b>${multiNode() ? `<span class="muted small">${esc(c.node)}</span>` : ''}<span class="pill"><span class="dot ${c.online ? 'ok' : 'err'}"></span>${c.online ? '在线' : '离线'}</span></div>
+      <div class="small muted" style="margin-top:8px">用户名 <b class="mono">${esc(c.user)}</b></div>
+      <div class="code"><span class="mono">${esc(c.socks)}</span><button class="copy" data-c="${esc(c.socks)}">复制</button></div>
+      <div class="code"><span class="mono">${esc(c.http)}</span><button class="copy" data-c="${esc(c.http)}">复制</button></div></div></div>`).join('')
+    : '<p class="muted">该账号还没有可用的手机，请先编辑账号勾选手机。</p>';
+  openDlg(`<h3>${esc(name)} 的连接信息</h3>
+    <p class="muted small">服务器 <b class="mono">${esc(g.host)}</b> · 端口 <b class="mono">${g.port}</b> · 密码 <b class="mono">${esc(a.password)}</b> <button class="copy" data-c="${esc(a.password)}">复制密码</button><br>
+    每台手机一个用户名（账号-手机代号），密码相同；同一端口同时支持 SOCKS5 与 HTTP 代理。二维码可用 Shadowrocket 等客户端直接扫描。</p>
+    ${rows}<div class="dlg-act"><button class="btn filled" onclick="closeDlg()">完成</button></div>`);
+}
+
+function renderJoin() {
+  const j = STATE.join;
+  $('#tab-join').innerHTML = `<div class="sec"><h2>让新手机加入</h2></div>
+    <div class="card"><div class="join"><img src="${j.qr}" alt="加入二维码" style="${j.enabled ? '' : 'opacity:.35'}">
+      <div><b style="font-size:18px">${j.enabled ? '用 App 扫这个码即可加入' : '加入码已停用'}</b>
+        <ol class="muted" style="padding-left:20px;margin:10px 0">
+          <li>在手机上安装 Phone Proxy App；</li><li>打开 App → 右上角扫码，扫描左侧二维码；</li><li>确认加入后，手机会出现在「手机」页，系统自动分配代号；</li><li>到「账号」页给需要的人分配这台手机。</li></ol>
+        <div class="code"><span class="mono">${esc(j.link)}</span><button class="copy" data-c="${esc(j.link)}">复制链接</button></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn tonal sm" onclick="joinAct('${j.enabled ? 'disable' : 'enable'}')">${j.enabled ? '停用加入码' : '启用加入码'}</button>
+          <button class="btn text sm" onclick="joinAct('regenerate')">重新生成</button></div>
+        <p class="muted small">这个码同时公开展示在<a href="/" target="_blank">主页</a>上，任何人装了 App 都能加入，但加入后要由你分配给账号才会对外提供代理。不想再接收新手机时点「停用加入码」，主页会同步隐藏二维码；重新生成后旧码作废，已加入的手机不受影响。</p></div></div></div>`;
+}
+async function joinAct(action) { if (action === 'regenerate' && !confirm('旧的加入码将立即失效，确定重新生成？')) return; try { await api('/api/admin/join', { method: 'POST', body: { action } }); refresh(); } catch (e) { toast(e.message); } }
+function go(t) { document.querySelector(`.tab[data-tab="${t}"]`).click(); }
+
+function openDlg(html) { $('#dlgBody').innerHTML = html; $('#dlg').showModal(); }
+function closeDlg() { $('#dlg').close(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.copy'); if (!b) return;
+  navigator.clipboard.writeText(b.dataset.c).then(() => toast('已复制'), () => { const t = document.createElement('textarea'); t.value = b.dataset.c; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('已复制'); });
+});
+
+(async () => { try { const s = await api('/api/admin/session'); CSRF = s.csrf; showApp(); await refresh(); } catch (_) { showLogin(); } })();
+setInterval(() => { if (CSRF && !document.hidden && !$('#dlg').open) refresh().catch(() => {}); }, 10000);
+</script>
+</body>
+</html>

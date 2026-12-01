@@ -12,6 +12,8 @@ import android.content.SharedPreferences
 data class AppConfig(
     val serverAddr: String,
     val serverPort: Int,
+    /** frpc → frps 的传输方式：[PROTO_WSS]（经 443 上的 HTTPS 反代，推荐）或 [PROTO_TLS]（frps 直接监听，frp 自带 TLS）。 */
+    val transportProtocol: String,
     val authToken: String,
     val tlsServerName: String,
     val tlsCaPem: String,
@@ -38,12 +40,16 @@ data class AppConfig(
         const val PLACEHOLDER_SERVER = "（待填：VPS 域名，如 sg-proxy.example.com）"
         const val PLACEHOLDER_TOKEN = "（待填）"
 
+        const val PROTO_WSS = "wss"
+        const val PROTO_TLS = "tcp"
+
         const val DEFAULT_SERVER_PORT = 443
         const val DEFAULT_REMOTE_PORT = 21081
         const val DEFAULT_LOCAL_SOCKS_PORT = 1080
 
         private const val K_SERVER_ADDR = "server_addr"
         private const val K_SERVER_PORT = "server_port"
+        private const val K_PROTOCOL = "transport_protocol"
         private const val K_TOKEN = "auth_token"
         private const val K_TLS_SERVER_NAME = "tls_server_name"
         private const val K_TLS_CA_PEM = "tls_ca_pem"
@@ -54,6 +60,8 @@ data class AppConfig(
         private const val K_SOCKS_PASS = "socks_pass"
 
         const val K_WANT_RUNNING = "want_running"
+        /** 开机 / 升级后自动恢复（默认开）。 */
+        const val K_AUTO_START = "auto_start"
 
         fun isPlaceholder(v: String): Boolean = v.isBlank() || v.trim().startsWith("（待填")
 
@@ -65,6 +73,9 @@ data class AppConfig(
             return AppConfig(
                 serverAddr = p.getString(K_SERVER_ADDR, "") ?: "",
                 serverPort = p.getInt(K_SERVER_PORT, DEFAULT_SERVER_PORT),
+                // 老版本没有这个字段：沿用当时唯一的 TLS 直连，不让升级悄悄改变行为
+                transportProtocol = p.getString(K_PROTOCOL, PROTO_TLS)
+                    ?.takeIf { it == PROTO_WSS || it == PROTO_TLS } ?: PROTO_TLS,
                 authToken = p.getString(K_TOKEN, "") ?: "",
                 tlsServerName = p.getString(K_TLS_SERVER_NAME, "") ?: "",
                 tlsCaPem = p.getString(K_TLS_CA_PEM, "") ?: "",
@@ -80,6 +91,7 @@ data class AppConfig(
             prefs(ctx).edit()
                 .putString(K_SERVER_ADDR, c.serverAddr.trim())
                 .putInt(K_SERVER_PORT, c.serverPort)
+                .putString(K_PROTOCOL, c.transportProtocol)
                 .putString(K_TOKEN, c.authToken)
                 .putString(K_TLS_SERVER_NAME, c.tlsServerName.trim())
                 .putString(K_TLS_CA_PEM, c.tlsCaPem.trim())

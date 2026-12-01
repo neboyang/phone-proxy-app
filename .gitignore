@@ -9,3 +9,5 @@ CLAUDE-TASK.md
 build.log
 claude_run.log
 build-gradle-attempt.log
+keystore.properties
+local.secrets

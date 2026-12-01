@@ -1,0 +1,14 @@
+# frps for WSS-behind-Caddy deployment (frp v0.72.0). Recommended when :443 already serves websites.
+# Phone frpc -> wss://<domain>:443 -> Caddy -> 127.0.0.1:7000 (frps). Clients use <domain>:21080/21081 (SOCKS5).
+# Deployed this way on the Singapore VPS (2026-11-28); systemd unit uses DynamicUser + LoadCredential.
+bindAddr = "127.0.0.1"
+bindPort = 7000
+auth.method = "token"
+auth.token = "（待填：随机长字符串，与 App 配置页一致）"
+# Caddy terminates TLS; frps only listens on loopback
+transport.tls.force = false
+proxyBindAddr = "0.0.0.0"
+allowPorts = [ { single = 21080 }, { single = 21081 } ]
+log.to = "console"
+log.level = "info"
+# Remember: open 21080/21081 in BOTH the host firewall (iptables) and the cloud security list (e.g. Oracle VCN).
